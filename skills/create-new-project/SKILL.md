@@ -5,64 +5,46 @@ description: "Use when a user requests to create a new project"
 
 ## About
 
-Use this draft when adding a project to the factory. The Obsidian note explains what the project owns, Multica tracks the work, and GitHub holds the code, Github actions, and CI/CD workflows that define the development process. 
+Set up a Multica project to track the work and a GitHub repository to hold the code and development workflows. Publish the same project description in both places.
 
-## Setting up the new project 
+## Set up the project
 
-- [ ] **Prompt the user** for the project name (`PROJECT_NAME`). This project name stays consistent across Obsidian, Multica, and Github 
-- [ ] **Set up the GitHub repository.** Reuse the URL if the user provides one. Otherwise, use the authenticated `gh` CLI on Mila to create `OWNER/PROJECT_NAME` with the intended visibility. Record the ==🟣repo URL==.
-	- Prefer the Codex GitHub plugin for routine work in the repository, such as searching issues, reviewing changes, and opening pull requests. Use `gh` on Mila for repeatable scripts and operations the plugin does not expose.
-- [ ] **Create a new Multica project** named `PROJECT_NAME` unless the user provides an alternative name or points to an existing Multica project. The default Multica workspace is `Software Factory` unless the user specifies otherwise. 
-	- For a new project, set **Start date** to the calendar date on which you create it. With the Multica CLI, pass `--start-date YYYY-MM-DD` on `project create`, using the date at creation time.
-	- Set **Priority** to **Medium**, or use the priority explicitly requested by the user. Use the project's Priority control in Multica if the installed CLI does not support writing project priority. Keep a reused project's start date and priority unless the user requests a change.
-	- [ ] Attach the Github repo to the Multica project landing page (via **Overview → Resources → Add → GitHub repository**)
-	- [ ] Keep note of the ==🟣project URL== and ==🟣project UUID== after `/projects/` 
-- [ ] **Create a new Obsidian folder** named `PROJECT_NAME` under the default vault `Obsidian` unless the user provides an alternative folder name or existing folder. 
-	- [ ] **Create a new Obsidian note** named `README` under the folder. 
-	- [ ] **Copy the** [[#Project README Template|Markdown block below]] into the readme and replace the prompts with confirmed details. 
-- [ ] **Preview the final note body before connecting it to Multica.** Compare the visible Markdown with the current GitHub root README and Multica Overview. Carry over content from either destination that needs to be preserved, and resolve any conflicting edits before publishing. If the note is already watched, keep draft edits outside the watched folder until they are ready to publish. Check that the shared text is appropriate for the repository's visibility. Recheck reused destinations for intervening edits before saving the note or registering the mapping.
-- [ ] **Connect the note to Multica**.
-	- [ ] On *Mila*, open `~/.config/obsidian-multica/config.json` and add the project mapping if it is missing. Use `{"folder": "PROJECT_NAME", "project_id": "<Multica project UUID>"}` and include `workspace_id` for a project outside the default workspace.
-	- [ ] Set `folder` to the vault-relative folder that directly contains the note.
-- [ ] **Publish the same rendered Markdown to the GitHub repository root as `README.md`.** Recheck reused destinations before writing. Generate the README from the watcher preview of the note at its final location, and let the watcher publish that same body to Multica. If the README needs a PR under the repository's workflow, verify the default branch after it merges.
-- [ ] **Verify the saved dates, priority, and published Markdown** before reporting setup complete.
+1. Confirm the project name and use it in the template and both destinations unless the user specifies different names. Use the Software Factory Multica workspace by default and honor an explicitly requested workspace.
+2. Reuse the GitHub repository the user provides or create one with the confirmed owner, name, and visibility. Record its URL and default branch. Prefer the Codex GitHub plugin for routine repository work and use authenticated `gh` on Mila for shell commands.
+3. Reuse the Multica project the user provides or create one with the intended name. For a new project, set **Start date** to the local calendar day of creation using `project create --start-date YYYY-MM-DD`. Set **Priority** to **Medium** unless the user requests another value. Use the project's Priority control when the installed CLI has no project priority write option. Keep the saved start date and priority of a reused project unless the user requests a change.
+4. Link the GitHub repository as a Multica project resource. Pass `--repo <url>` when creating the project, or use `project resource list` and add the repository only when the link is missing. Record the project's full URL and UUID.
+5. Read any existing Multica Overview and default-branch root README before editing. Fill in the template once in a working Markdown file using confirmed details and the two URLs. Carry forward relevant content from both destinations, resolve conflicting edits before publishing, and check that the shared text is appropriate for the repository's audience.
+6. Recheck both saved bodies before writing to a reused destination. If either changed since you read it, incorporate the changes and review the shared file again. For each destination that needs an update, publish the completed file directly to the Multica Overview and to `README.md` at the repository root. Use the repository's normal contribution workflow. If a PR is required, verify the default branch after merge. If one write fails or is pending, report which destination still needs publication and recheck both before retrying.
 
-### Preview the watcher output on Mila
-
-Use a separate copy of the watcher config whose `projects` array contains only the mapping for this project. The folder must exist and contain exactly one note with the matching project ID. Set `PREVIEW_CONFIG` to that config's path, then run:
+The Multica Overview body is the project's `description`. To send the working Markdown file as-is through the CLI, including its final newline, set `PROJECT_ID` to the UUID and `PROJECT_MARKDOWN` to the file path:
 
 ```sh
-/usr/bin/python3 "$HOME/Library/Application Support/Calypso Brief Sync/sync_brief.py" \
-  --config "$PREVIEW_CONFIG" --preview > project-readme.preview.md
+overview_body=$(cat "$PROJECT_MARKDOWN" && printf '.') &&
+  "$MULTICA_CLI_PATH" project update "$PROJECT_ID" --description "${overview_body%.}"
 ```
 
-Use the output only if the preview exits successfully. The preview leaves the Obsidian note, Multica Overview, and GitHub README untouched.
+Use the authenticated `multica` executable if `MULTICA_CLI_PATH` is unset. Copy the same file to the GitHub checkout as `README.md`, then commit and publish it.
 
 ### Verify setup on Mila
 
-Set `PROJECT_ID` to the Multica project UUID and `REPO` to `OWNER/REPO`. Run in a scratch directory with the target Multica workspace selected and the authenticated GitHub CLI:
+Set `PROJECT_ID` to the Multica project UUID, `PROJECT_MARKDOWN` to the completed template file, and `REPO` to `OWNER/REPO`. In a scratch directory, run with the target Multica workspace selected and authenticated GitHub CLI access:
 
 ```sh
-"$MULTICA_CLI_PATH" project get "$PROJECT_ID" --output json > project.json
-jq '{created_at, start_date, priority}' project.json
-jq -r '.description // ""' project.json > overview.md
-gh api "repos/$REPO/contents/README.md" \
-  -H 'Accept: application/vnd.github.raw+json' > github-readme.md
-diff -u overview.md github-readme.md
+"$MULTICA_CLI_PATH" project get "$PROJECT_ID" --output json > project.json &&
+  jq '{created_at, start_date, priority}' project.json &&
+  jq -je '.description | strings' project.json > overview.md &&
+  "$MULTICA_CLI_PATH" project resource list "$PROJECT_ID" --output json &&
+  gh api "repos/$REPO/contents/README.md" \
+    -H 'Accept: application/vnd.github.raw+json' > github-readme.md &&
+  diff -u overview.md github-readme.md &&
+  diff -u "$PROJECT_MARKDOWN" overview.md
 ```
 
-Use the authenticated `multica` executable if `MULTICA_CLI_PATH` is unset. Check that each read succeeds. For new projects, confirm that the saved start date is the creation day and the saved priority matches the planned value. The comparison adds one final newline to the Overview, matching the newline written by the watcher preview for the README. Confirm the diff is empty and the published body matches the reviewed preview.
+The GitHub read defaults to the repository's default branch. Confirm that both diffs are empty and the attached resource points to the intended repository. Check that the saved start date matches the local creation day and the saved priority matches the default or explicit request for a new project. For a reused project, check the saved fields against the values agreed for reuse.
 
 ## Project README Template
 
-Edit the template in Obsidian. Use the watcher's rendered body for both the GitHub README and the Multica Overview. The watcher removes YAML frontmatter and hidden `%% … %%` comments and applies its existing Markdown rendering rules.
-
 ```markdown
----
-type: project
-multica_project_id: <UUID from the Multica project URL>
----
-
 # <Project name>
 
 ## About
@@ -73,16 +55,12 @@ multica_project_id: <UUID from the Multica project URL>
 
 ## Factory references
 
-### Obsidian
-
-- **File on Mila**: `<absolute path to this Markdown file>`
-
 ### Multica
 
-- **Project page**: `https://multica.ai/<workspace>/projects/<UUID>`
+- [Project page](https://multica.ai/<workspace>/projects/<UUID>)
 
 ### GitHub
 
-- **Repo**: `https://github.com/<owner>/<repo>`
-- **Actions**: `https://github.com/<owner>/<repo>/actions`
+- [Repository](https://github.com/<owner>/<repo>)
+- [Actions](https://github.com/<owner>/<repo>/actions)
 ```
