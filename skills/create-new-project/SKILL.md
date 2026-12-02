@@ -27,6 +27,32 @@ Use this draft when adding a project to the factory. The Obsidian note explains 
 - [ ] **Publish the same rendered Markdown to the GitHub repository root as `README.md`.** Recheck reused destinations before writing. Generate the README from the watcher preview of the note at its final location, and let the watcher publish that same body to Multica. If the README needs a PR under the repository's workflow, verify the default branch after it merges.
 - [ ] **Verify the saved dates, priority, and published Markdown** before reporting setup complete.
 
+### Preview the watcher output on Mila
+
+Use a separate copy of the watcher config whose `projects` array contains only the mapping for this project. The folder must exist and contain exactly one note with the matching project ID. Set `PREVIEW_CONFIG` to that config's path, then run:
+
+```sh
+/usr/bin/python3 "$HOME/Library/Application Support/Calypso Brief Sync/sync_brief.py" \
+  --config "$PREVIEW_CONFIG" --preview > project-readme.preview.md
+```
+
+Use the output only if the preview exits successfully. The preview leaves the Obsidian note, Multica Overview, and GitHub README untouched.
+
+### Verify setup on Mila
+
+Set `PROJECT_ID` to the Multica project UUID and `REPO` to `OWNER/REPO`. Run in a scratch directory with the target Multica workspace selected and the authenticated GitHub CLI:
+
+```sh
+"$MULTICA_CLI_PATH" project get "$PROJECT_ID" --output json > project.json
+jq '{created_at, start_date, priority}' project.json
+jq -r '.description // ""' project.json > overview.md
+gh api "repos/$REPO/contents/README.md" \
+  -H 'Accept: application/vnd.github.raw+json' > github-readme.md
+diff -u overview.md github-readme.md
+```
+
+Use the authenticated `multica` executable if `MULTICA_CLI_PATH` is unset. Check that each read succeeds. For new projects, confirm that the saved start date is the creation day and the saved priority matches the planned value. The comparison adds one final newline to the Overview, matching the newline written by the watcher preview for the README. Confirm the diff is empty and the published body matches the reviewed preview.
+
 ## Project README Template
 
 Edit the template in Obsidian. Use the watcher's rendered body for both the GitHub README and the Multica Overview. The watcher removes YAML frontmatter and hidden `%% … %%` comments and applies its existing Markdown rendering rules.
@@ -60,41 +86,3 @@ multica_project_id: <UUID from the Multica project URL>
 - **Repo**: `https://github.com/<owner>/<repo>`
 - **Actions**: `https://github.com/<owner>/<repo>/actions`
 ```
-
-
-
-
-## Dry run
-
-Use this to preview the setup before creating or linking project resources.
-
-- [ ] **Check the destinations.** Look up the proposed GitHub owner and repo slug, the Multica workspace and project, and the vault-relative Obsidian folder and note. Record which resources would be created or reused. For a new project, show the planned start date as the day of creation and the planned priority as Medium or the requested value. Flag name conflicts and any unconfirmed visibility settings.
-- [ ] **Draft the sync mapping.** Record the note folder and Multica project UUID. Use the same UUID for the note's `multica_project_id` and the config's `project_id`. Include `workspace_id` in the config for a project outside the default workspace. Mark the project UUID as pending if the project hasn't been created.
-- [ ] **Check what would publish.** Show the proposed visible Markdown and compare it separately with the GitHub root README on the default branch and the Multica **Overview** description. Record missing destinations, matching content, and text to carry over from either destination. Resolve conflicts before publishing. If the project UUID is pending, mark the draft as provisional and rerun the comparison with the actual UUID before publishing.
-- [ ] **Report the result.** List what would be created, reused, or updated, together with any unresolved decisions or failed checks.
-
-### Preview the watcher output on Mila
-
-Use a separate copy of the watcher config whose `projects` array contains only the mapping for this project. The folder must exist and contain exactly one note with the matching project ID. Set `PREVIEW_CONFIG` to that config's path, then run:
-
-```sh
-/usr/bin/python3 "$HOME/Library/Application Support/Calypso Brief Sync/sync_brief.py" \
-  --config "$PREVIEW_CONFIG" --preview > project-readme.preview.md
-```
-
-Use the output only if the preview exits successfully. The preview leaves the Obsidian note, Multica Overview, and GitHub README untouched.
-
-### Verify setup on Mila
-
-Set `PROJECT_ID` to the Multica project UUID and `REPO` to `OWNER/REPO`. Run in a scratch directory with the target Multica workspace selected and the authenticated GitHub CLI:
-
-```sh
-"$MULTICA_CLI_PATH" project get "$PROJECT_ID" --output json > project.json
-jq '{created_at, start_date, priority}' project.json
-jq -r '.description // ""' project.json > overview.md
-gh api "repos/$REPO/contents/README.md" \
-  -H 'Accept: application/vnd.github.raw+json' > github-readme.md
-diff -u overview.md github-readme.md
-```
-
-Use the authenticated `multica` executable if `MULTICA_CLI_PATH` is unset. Check that each read succeeds. For new projects, confirm that the saved start date is the creation day and the saved priority matches the planned value. The comparison adds one final newline to the Overview, matching the newline written by the watcher preview for the README. Confirm the diff is empty and the published body matches the reviewed preview.
